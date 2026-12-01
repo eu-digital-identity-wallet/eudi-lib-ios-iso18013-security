@@ -53,7 +53,7 @@ struct PkixRevocationPolicyTests {
 
     @Test("New initializers default to OCSP only")
     func defaultsToOcspOnly() {
-        #expect(EtsiTrustSource(loteLocations: Self.emptyLists).revocationPolicy == .ocspOnly)
+        #expect(EtsiTrustSource(loteLocations: Self.emptyLists, loteSignerTrustAnchors: []).revocationPolicy == .ocspOnly)
         #expect(StaticListTrustSource(rootCertificates: [root]).revocationPolicy == .ocspOnly)
         #expect(StaticListTrustSource(anchorsPerContext: [.wrpac: [root]]).revocationPolicy == .ocspOnly)
     }
@@ -76,7 +76,7 @@ struct PkixRevocationPolicyTests {
     func withContextTypeMappingsKeepsPolicy(policy: PkixRevocationPolicy) {
         let mappings: EtsiContextTypeMappings = ["org.iso.18013.5.1.mDL": .mdl]
         let checker = UnknownCrlChecker()
-        let etsi = TrustSource.etsi(EtsiTrustSource(loteLocations: Self.emptyLists, revocationPolicy: policy, crlChecker: checker))
+        let etsi = TrustSource.etsi(EtsiTrustSource(loteLocations: Self.emptyLists, loteSignerTrustAnchors: [], revocationPolicy: policy, crlChecker: checker))
         let staticList = TrustSource.staticList(StaticListTrustSource(rootCertificates: [root], revocationPolicy: policy, crlChecker: checker))
         guard case .etsi(let copiedEtsi) = etsi.withContextTypeMappings(mappings),
               case .staticList(let copiedStatic) = staticList.withContextTypeMappings(mappings) else {
@@ -90,11 +90,11 @@ struct PkixRevocationPolicyTests {
         #expect(copiedStatic.crlChecker === checker)
     }
 
-    @Test("Bundled anchors with CRL revocation reject a chain whose certificates publish no CRL")
-    func crlOnlyRejectsChainWithoutCrl() async {
+    @Test("Bundled anchors with CRL revocation reject a chain whose certificates publish no CRL", arguments: [EtsiContextType.wrpac, .pidStatus, .mdlStatus, .qeaaStatus, .pubEaaStatus, .wrprcStatus])
+    func crlOnlyRejectsChainWithoutCrl(context: EtsiContextType) async {
         // The test certificates carry no CRL distribution point, so the CRL checker cannot establish a status.
         let source = TrustSource.staticList(StaticListTrustSource(rootCertificates: [root], revocationPolicy: .crlOnly, crlChecker: UnknownCrlChecker()))
-        let manager = EtsiTrustManager(source: source, defaultVerificationContext: EtsiContextType.wrpac.verificationContext)
+        let manager = EtsiTrustManager(source: source, defaultVerificationContext: context.verificationContext)
         let (isTrusted, _) = await manager.validateCertTrustPath(chain: [leaf])
         #expect(!isTrusted)
     }
@@ -114,7 +114,7 @@ private struct LegacySources {
     let root: Data
 
     func etsi(_ isRevocationEnabled: Bool) -> EtsiTrustSource {
-        EtsiTrustSource(loteLocations: lists, isRevocationEnabled: isRevocationEnabled)
+        EtsiTrustSource(loteLocations: lists, loteSignerTrustAnchors: [], isRevocationEnabled: isRevocationEnabled)
     }
 
     func staticRoots(_ isRevocationEnabled: Bool) -> StaticListTrustSource {

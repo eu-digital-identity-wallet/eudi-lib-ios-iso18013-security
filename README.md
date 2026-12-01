@@ -46,11 +46,43 @@ let ourDeviceAuthCBORbytes = deviceAuth.encode(options: CBOROptions())
 The data that the mdoc reader authenticates is the ReaderAuthentication structure
 Currently the mdoc side is implemented (verification of reader-auth CBOR data)
 
+`validateReaderAuth` throws `MdocReaderAuthentication.ReaderAuthenticationError` for malformed
+certificates or authentication data, unsupported algorithms, and invalid signatures. These errors
+must abort authentication under every trust policy; do not convert them to trust warnings.
+A returned `(false, reason)` means the signature is valid but the certificate chain is untrusted.
+Only this returned trust failure may be treated as a warning. Callers must invoke validation even
+when using a warning policy.
+
+
 ```swift
 let mdocAuth = MdocReaderAuthentication(transcript: sessionEncr.transcript)
 guard let readerAuthRawCBOR = docR.readerAuthRawCBOR else { continue }
 let b = try await mdocAuth.validateReaderAuth(readerAuthCBOR: readerAuthRawCBOR, readerAuthX5c: docR.readerCertificates, itemsRequestRawData: docR.itemsRequestRawData!)
 ```
+
+## ETSI list signer trust
+
+Construct `EtsiTrustSource` with `loteSignerTrustAnchors` containing DER certificates for the permitted LoTE signers or their issuing CAs. The built-in verifier checks the signing certificate's validity, requires an exact signer pin or a certificate path to a configured anchor, and then verifies the JWT signature. This applies to lists returned by a custom `loadLoTE` as well as the built-in downloader.
+
+The signer path is evaluated offline. The `revocationPolicy` on the source applies to the credential and verifier certificate chains evaluated using the loaded lists. A custom `customJwtSignatureVerifier` may supply its own signer trust policy and use an empty anchor array. With the built-in verifier, empty anchors reject every list.
+
+For the EUDI Wallet Reference Implementation list URLs, pass your DER signer trust anchors to `EtsiTrustSource.eudiRef(loteSignerTrustAnchors:)`.
+
+## ETSI status-list trust
+
+On iOS, select the status-signing context for the credential or registration certificate being checked:
+
+| Owner context | Status context |
+| --- | --- |
+| `.pid` | `.pidStatus` |
+| `.mdl` | `.mdlStatus` (EAA status for the mDL use case) |
+| `.qeaa` | `.qeaaStatus` |
+| `.pubEaa` | `.pubEaaStatus` |
+| `.wrprc` | `.wrprcStatus` |
+
+`EtsiContextType.statusContext` returns this mapping. WRPAC and wallet-provider attestation contexts have no document-status mapping. Use the resulting `verificationContext` when constructing a status trust manager.
+
+For static trust sources, `anchorsPerContext` keeps status-signing anchors separate from issuance and WRPAC anchors. Configure the status cases explicitly, or use `rootCertificates` to trust the same anchors in every context. The configured PKIX revocation policy also applies to status certificate chains.
 
 ## Dependencies (to other libs)
 
