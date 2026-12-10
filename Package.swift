@@ -1,4 +1,4 @@
-// swift-tools-version: 6.3.3
+// swift-tools-version: 6.4
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
@@ -42,8 +42,8 @@ let package = Package(
         ),
         .binaryTarget(
             name: "EudiEtsi1196x2",
-            url: "https://github.com/eu-digital-identity-wallet/eudi-lib-kmp-etsi-1196x2/releases/download/v0.4.0-alpha.6/EudiEtsi1196x2.xcframework.zip",
-            checksum: "aeddf53cd5094e9a9ef8f34ef687da460bffb1c0a77e29b2a7139d1c9420ed12"
+            url: "https://github.com/eu-digital-identity-wallet/eudi-lib-kmp-etsi-1196x2/releases/download/v0.5.1-alpha.1/EudiEtsi1196x2.xcframework.zip",
+            checksum: "6b1e026467d83b6cbb1f72cc4e6e4b2e3187f13eb02c20f4252b13ff12eee472"
         )
     ]
 )
